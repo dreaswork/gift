@@ -324,6 +324,23 @@ li.open .trk-note{grid-template-rows:1fr}
 .sc-card .eyebrow span{color:var(--ink-soft)}
 .sc-card .linkbtn{margin-top:0}
 
+/* ---------- login screen ---------- */
+.lock{position:absolute;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:40px max(24px,env(safe-area-inset-right,0px)) 40px max(24px,env(safe-area-inset-left,0px));background-color:var(--paper);background-image:var(--dots);background-size:19px 19px;overflow-y:auto;transition:transform .95s cubic-bezier(.6,0,.25,1)}
+.lock.open{transform:translateY(-105%)}
+.lock-card{position:relative;width:min(100%,340px);margin:auto;background:var(--sheet);padding:40px 24px 26px;text-align:center;transform:rotate(-1deg);filter:drop-shadow(0 2px 2px rgba(42,33,35,.2)) drop-shadow(0 14px 16px rgba(42,33,35,.18))}
+.lock-seal{width:54px;height:54px;margin:0 auto 18px;border-radius:50%;background:var(--crimson);color:var(--paper);display:grid;place-items:center;box-shadow:0 5px 10px -4px rgba(140,46,54,.7),inset 0 0 0 3px rgba(255,255,255,.12)}
+.lock-seal svg{width:46%;height:46%;fill:currentColor}
+.lock-card .title{margin-top:12px}
+.lock-q{display:block;margin-top:22px;font-size:13.5px;line-height:1.55;color:var(--ink-soft)}
+.lock-in{display:block;width:100%;margin-top:14px;padding:6px 0;background:transparent;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;font:400 28px/1.1 var(--hand);color:var(--crimson-deep);text-align:center;-webkit-appearance:none;appearance:none}
+.lock-in:focus{outline:none;border-bottom-color:var(--crimson)}
+.lock-msg{min-height:30px;margin-top:10px;font:400 24px/1.1 var(--hand);color:var(--crimson)}
+.lock-go{margin-top:12px}
+.lock-hint{display:block;margin:16px auto 0;padding:10px;font:700 10px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft)}
+.lock-hint-text{margin-top:2px;font:400 23px/1.1 var(--hand);color:var(--ink-soft)}
+.lock.shake .lock-card{animation:lockShake .45s}
+@keyframes lockShake{0%,100%{transform:rotate(-1deg)}20%{transform:translateX(-10px) rotate(-2deg)}40%{transform:translateX(9px) rotate(0deg)}60%{transform:translateX(-6px) rotate(-2deg)}80%{transform:translateX(4px) rotate(-1deg)}}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
   .book::after{animation:none}
@@ -371,6 +388,20 @@ li.open .trk-note{grid-template-rows:1fr}
 </svg>
 
 <div class="book" id="book">
+  <div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <form class="lock-card" id="lockForm" autocomplete="off" novalidate>
+      <span class="tape pink"></span>
+      <span class="lock-seal" aria-hidden="true"><svg class="ic"><use href="#i-heart"/></svg></span>
+      <p class="eyebrow">Private pages</p>
+      <h1 class="title" id="lockTitle">Little Pieces <span class="script">of Us</span></h1>
+      <label class="lock-q" id="lockQ" for="lockInput"></label>
+      <input class="lock-in" id="lockInput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="lockMsg">
+      <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
+      <button class="sticker lock-go" type="submit">Open the book</button>
+      <button class="lock-hint" id="lockHintBtn" type="button">Need a hint?</button>
+      <p class="lock-hint-text" id="lockHintText" hidden></p>
+    </form>
+  </div>
   <header class="topbar">
     <button class="tb-btn" id="btnToc" type="button" aria-expanded="false" aria-controls="toc">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.5 3.5h13M1.5 8h13M1.5 12.5h13"/></svg><span id="tocLabel">Contents</span>
@@ -880,6 +911,44 @@ refreshHearts();
 openedEnv.forEach(markEnv);
 const start=Math.max(0,PAGES.findIndex(p=>'#'+p.id===location.hash));
 pages[start].classList.add('is-cur');cur=start;ui();
+
+/* ---------- login screen ---------- */
+const LOCK={
+  question:"What date did our story begin?",
+  hint:"The very first time we went out in DDMMYYYY",
+  /* Any of these is accepted. Capitals, spaces, dashes and slashes are ignored. */
+  answers:["09032026"],
+  remember:true   /* true = stay unlocked on this phone after the first time */
+};
+const lock=$('#lock'),lockForm=$('#lockForm'),lockInput=$('#lockInput'),lockMsg=$('#lockMsg');
+const normLock=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const lockOK=LOCK.answers.map(normLock);
+const lockParts=$$('.topbar,.stage,.footbar');
+const lockWrong=["Hmm, not quite. Try again?","Not that one, my love.","So close. Think about our story."];
+let lockTries=0;
+function openLock(){
+  lock.classList.add('open');
+  lockParts.forEach(p=>p.inert=false);
+  setTimeout(()=>{lock.hidden=true},1000);
+}
+$('#lockQ').textContent=LOCK.question;
+$('#lockHintText').textContent=LOCK.hint;
+if(LOCK.remember&&store.get('unlocked',false)){lock.hidden=true}
+else{lockParts.forEach(p=>p.inert=true);setTimeout(()=>{try{lockInput.focus({preventScroll:true})}catch(e){}},300)}
+$('#lockHintBtn').addEventListener('click',()=>{$('#lockHintText').hidden=false;$('#lockHintBtn').hidden=true});
+lockForm.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(lockOK.includes(normLock(lockInput.value))){
+    lockMsg.textContent='Welcome in \u2661';
+    if(LOCK.remember)store.set('unlocked',true);
+    lockInput.blur();
+    setTimeout(openLock,450);
+  }else{
+    lockMsg.textContent=lockWrong[lockTries++%lockWrong.length];
+    lock.classList.remove('shake');void lock.offsetWidth;lock.classList.add('shake');
+    lockInput.select();
+  }
+});
 })();
 </script>
 
